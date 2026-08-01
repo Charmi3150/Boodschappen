@@ -14,8 +14,12 @@
     --border: #e5e7eb;
   }
   * { box-sizing: border-box; }
-  body {
+  html, body {
     margin: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
@@ -24,6 +28,7 @@
     max-width: 480px;
     margin: 0 auto;
     padding: 24px 16px 96px;
+    box-sizing: border-box;
   }
   h1 {
     font-size: 22px;
@@ -82,14 +87,17 @@
     display: flex;
     gap: 8px;
     margin-top: 18px;
+    min-width: 0;
   }
   form.additem input[type=text] {
     flex: 1;
+    min-width: 0;
     padding: 12px 14px;
     font-size: 16px;
     border-radius: 12px;
     border: 1px solid var(--border);
     outline: none;
+    box-sizing: border-box;
   }
   form.additem input[type=text]:focus {
     border-color: var(--brand);
@@ -108,7 +116,8 @@
   form.additem button:disabled { opacity: 0.4; }
   form.additem button:active { background: var(--brand-dark); }
   form.additem .qty-input {
-    flex: 0 0 84px;
+    flex: 0 0 72px;
+    min-width: 0;
   }
 
   .store-header {
