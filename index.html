@@ -442,7 +442,7 @@ function renderItemRow(item) {
       <button class="photo-btn" aria-label="Foto toevoegen">
         ${item.photo_url ? `<img src="${item.photo_url}" alt="" />` : "📷"}
       </button>
-      <input type="file" accept="image/*" capture="environment" style="display:none" />
+      <input type="file" accept="image/*" style="display:none" />
       <span class="item-name ${item.checked ? "checked" : ""}">${escapeHtml(item.name)}</span>
       <button class="del-btn" aria-label="Verwijder">✕</button>
     </div>
