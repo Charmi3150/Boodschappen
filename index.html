@@ -73,6 +73,25 @@
     padding: 18px;
     cursor: pointer;
     transition: transform 0.1s ease;
+    position: relative;
+  }
+  .tile-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 11px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   }
   .tile:active { transform: scale(0.96); }
   .tile img {
@@ -132,6 +151,57 @@
   form.additem .qty-input {
     flex: 0 0 72px;
     min-width: 0;
+  }
+
+  details.promos {
+    margin: 4px 0 14px;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    padding: 8px 12px;
+  }
+  details.promos summary {
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 0;
+    list-style: none;
+  }
+  details.promos summary::-webkit-details-marker { display: none; }
+  .promo-list {
+    max-height: 320px;
+    overflow-y: auto;
+    margin-top: 6px;
+  }
+  .promo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 4px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .promo-row:last-child { border-bottom: none; }
+  .promo-title { font-size: 14px; }
+  .promo-price {
+    font-size: 13px;
+    color: var(--brand-dark);
+    font-weight: 600;
+  }
+  .promo-was {
+    color: #999;
+    text-decoration: line-through;
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .promo-add {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--brand);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
   }
 
   .store-header {
@@ -412,6 +482,21 @@ function route() {
 window.addEventListener("hashchange", route);
 
 // ---------- store tiles screen ----------
+async function loadItemCounts() {
+  const { data: lists } = await getSb().from("lists").select("id,name");
+  if (!lists || !lists.length) return {};
+  const { data: items } = await getSb().from("items").select("list_id").eq("checked", false);
+  const countByListId = {};
+  (items || []).forEach((it) => {
+    countByListId[it.list_id] = (countByListId[it.list_id] || 0) + 1;
+  });
+  const countByName = {};
+  lists.forEach((l) => {
+    countByName[l.name] = countByListId[l.id] || 0;
+  });
+  return countByName;
+}
+
 async function renderStores() {
   if (realtimeChannel) { getSb().removeChannel(realtimeChannel); realtimeChannel = null; }
   currentListId = null;
@@ -426,15 +511,19 @@ async function renderStores() {
   const tilesEl = document.getElementById("tiles");
 
   await loadCustomStores();
+  const counts = await loadItemCounts();
 
   const allTiles = STORES.concat(
     customStores.map((cs) => ({ name: cs.name, logo: cs.image_url, bg: "#ffffff" }))
   );
 
   allTiles.forEach((store) => {
+    const count = counts[store.name] || 0;
+    const badgeHtml = count > 0 ? `<span class="tile-badge">${count}</span>` : "";
     const tile = el(`
       <div class="tile ${store.logo ? "" : "blank"}" style="background:${store.bg}">
         ${store.logo ? `<img src="${store.logo}" alt="${store.name}" />` : store.name}
+        ${badgeHtml}
       </div>
     `);
     tile.addEventListener("click", async () => {
@@ -504,6 +593,18 @@ function showAddStoreModal() {
   });
 }
 
+async function addToAlgemeen(name, quantity) {
+  if (currentListName === "Algemeen") return;
+  try {
+    const algemeenId = await findOrCreateList("Algemeen");
+    const payload = { list_id: algemeenId, name };
+    if (quantity) payload.quantity = quantity;
+    await getSb().from("items").insert(payload);
+  } catch (e) {
+    // stil falen: het hoofd-item is al toegevoegd, dit is best-effort
+  }
+}
+
 async function findOrCreateList(name) {
   const { data: existing, error: findErr } = await getSb()
     .from("lists")
@@ -553,12 +654,61 @@ async function openList(id) {
   currentListCard = CARDS[list.name] || (customMatch ? customMatch.image_url : null);
   renderListShell();
   await loadItems();
+  if (currentListName === "Albert Heijn") loadPromos();
 
   if (realtimeChannel) getSb().removeChannel(realtimeChannel);
   realtimeChannel = getSb()
     .channel(`items-${id}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "items", filter: `list_id=eq.${id}` }, loadItems)
     .subscribe();
+}
+
+async function loadPromos() {
+  const area = document.getElementById("promosArea");
+  if (!area) return;
+  area.innerHTML = `<p class="sub">Promoties laden…</p>`;
+  try {
+    const { data, error } = await getSb()
+      .from("ah_promos")
+      .select("*")
+      .order("price_now", { ascending: true })
+      .limit(60);
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      area.innerHTML = "";
+      return;
+    }
+    const wrap = el(`
+      <details class="promos">
+        <summary>🏷️ Promoties (${data.length})</summary>
+        <div class="promo-list" id="promoList"></div>
+      </details>
+    `);
+    const list = wrap.querySelector("#promoList");
+    data.forEach((p) => {
+      const row = el(`
+        <div class="promo-row">
+          <div class="promo-info">
+            <div class="promo-title">${p.title}</div>
+            <div class="promo-price">
+              €${Number(p.price_now).toFixed(2)}
+              ${p.price_was ? `<span class="promo-was">€${Number(p.price_was).toFixed(2)}</span>` : ""}
+            </div>
+          </div>
+          <button type="button" class="promo-add">+</button>
+        </div>
+      `);
+      row.querySelector(".promo-add").addEventListener("click", async () => {
+        await getSb().from("items").insert({ list_id: currentListId, name: p.title });
+        await addToAlgemeen(p.title);
+      });
+      list.appendChild(row);
+    });
+    area.innerHTML = "";
+    area.appendChild(wrap);
+  } catch (e) {
+    area.innerHTML = "";
+  }
 }
 
 function renderListShell() {
@@ -580,6 +730,7 @@ function renderListShell() {
         <input type="text" id="newqty" placeholder="Aantal" autocomplete="off" class="qty-input" />
         <button type="submit">+</button>
       </form>
+      <div id="promosArea"></div>
       <div id="itemsArea"></div>
     </div>
   `));
@@ -605,6 +756,7 @@ function renderListShell() {
     if (quantity) payload.quantity = quantity;
     const { error } = await getSb().from("items").insert(payload);
     if (error) toast("Kon artikel niet toevoegen: " + error.message);
+    else await addToAlgemeen(name, quantity);
     nameInput.value = "";
     qtyInput.value = "";
     btn.disabled = false;
