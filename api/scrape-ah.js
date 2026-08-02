@@ -72,4 +72,61 @@ module.exports = async (req, res) => {
       res.status(502).json({
         error: "ah_fetch_failed",
         status: ahRes.status,
-        body: text.slice
+                body: text.slice(0, 800),
+      });
+      return;
+    }
+
+    const json = await ahRes.json();
+    const promos = json?.data?.bonusPromotions;
+
+    if (!Array.isArray(promos)) {
+      res.status(200).json({ ok: true, count: 0, note: "geen promos in response", raw: json });
+      return;
+    }
+
+    const rows = promos
+      .filter((p) => p && p.id)
+      .map((p) => ({
+        id: String(p.id),
+        title: p.title || p.product?.title || "Onbekend",
+        category: p.product?.category || null,
+        price_now: p.price?.now?.amount ?? null,
+        price_was: p.price?.was?.amount ?? null,
+        promotion_type: p.promotionType || null,
+        scraped_at: new Date().toISOString(),
+      }));
+
+    const headers = {
+      apikey: SERVICE_KEY,
+      Authorization: `Bearer ${SERVICE_KEY}`,
+      "Content-Type": "application/json",
+    };
+
+    const delRes = await fetch(`${SUPABASE_URL}/rest/v1/ah_promos?id=not.is.null`, {
+      method: "DELETE",
+      headers: { ...headers, Prefer: "return=minimal" },
+    });
+    if (!delRes.ok) {
+      const t = await delRes.text();
+      throw new Error(`supabase delete failed: ${delRes.status} ${t}`);
+    }
+
+    if (rows.length) {
+      const insRes = await fetch(`${SUPABASE_URL}/rest/v1/ah_promos`, {
+        method: "POST",
+        headers: { ...headers, Prefer: "return=minimal,resolution=merge-duplicates" },
+        body: JSON.stringify(rows),
+      });
+      if (!insRes.ok) {
+        const t = await insRes.text();
+        throw new Error(`supabase insert failed: ${insRes.status} ${t}`);
+      }
+    }
+
+    res.status(200).json({ ok: true, count: rows.length });
+  } catch (err) {
+    res.status(500).json({ error: String(err && err.message ? err.message : err) });
+  }
+};
+
