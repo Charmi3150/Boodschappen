@@ -153,56 +153,19 @@
     min-width: 0;
   }
 
-  details.promos {
+  .promo-link {
+    display: block;
     margin: 4px 0 14px;
+    padding: 12px 14px;
     border: 1px solid #eee;
     border-radius: 12px;
-    padding: 8px 12px;
-  }
-  details.promos summary {
+    text-align: center;
+    text-decoration: none;
     font-weight: 600;
-    cursor: pointer;
-    padding: 6px 0;
-    list-style: none;
-  }
-  details.promos summary::-webkit-details-marker { display: none; }
-  .promo-list {
-    max-height: 320px;
-    overflow-y: auto;
-    margin-top: 6px;
-  }
-  .promo-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 4px;
-    border-bottom: 1px solid #f0f0f0;
-  }
-  .promo-row:last-child { border-bottom: none; }
-  .promo-title { font-size: 14px; }
-  .promo-price {
-    font-size: 13px;
     color: var(--brand-dark);
-    font-weight: 600;
+    background: #fff;
   }
-  .promo-was {
-    color: #999;
-    text-decoration: line-through;
-    font-weight: 400;
-    margin-left: 6px;
-  }
-  .promo-add {
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: none;
-    background: var(--brand);
-    color: #fff;
-    font-size: 18px;
-    cursor: pointer;
-  }
+  .promo-link:active { background: #f7f7f7; }
 
   .store-header {
     display: flex;
@@ -654,7 +617,7 @@ async function openList(id) {
   currentListCard = CARDS[list.name] || (customMatch ? customMatch.image_url : null);
   renderListShell();
   await loadItems();
-  if (currentListName === "Albert Heijn") loadPromos();
+  if (currentListName === "Albert Heijn") showPromoLink();
 
   if (realtimeChannel) getSb().removeChannel(realtimeChannel);
   realtimeChannel = getSb()
@@ -663,52 +626,16 @@ async function openList(id) {
     .subscribe();
 }
 
-async function loadPromos() {
+function showPromoLink() {
   const area = document.getElementById("promosArea");
   if (!area) return;
-  area.innerHTML = `<p class="sub">Promoties laden…</p>`;
-  try {
-    const { data, error } = await getSb()
-      .from("ah_promos")
-      .select("*")
-      .order("price_now", { ascending: true })
-      .limit(60);
-    if (error) throw error;
-    if (!data || data.length === 0) {
-      area.innerHTML = "";
-      return;
-    }
-    const wrap = el(`
-      <details class="promos">
-        <summary>🏷️ Promoties (${data.length})</summary>
-        <div class="promo-list" id="promoList"></div>
-      </details>
-    `);
-    const list = wrap.querySelector("#promoList");
-    data.forEach((p) => {
-      const row = el(`
-        <div class="promo-row">
-          <div class="promo-info">
-            <div class="promo-title">${p.title}</div>
-            <div class="promo-price">
-              €${Number(p.price_now).toFixed(2)}
-              ${p.price_was ? `<span class="promo-was">€${Number(p.price_was).toFixed(2)}</span>` : ""}
-            </div>
-          </div>
-          <button type="button" class="promo-add">+</button>
-        </div>
-      `);
-      row.querySelector(".promo-add").addEventListener("click", async () => {
-        await getSb().from("items").insert({ list_id: currentListId, name: p.title });
-        await addToAlgemeen(p.title);
-      });
-      list.appendChild(row);
-    });
-    area.innerHTML = "";
-    area.appendChild(wrap);
-  } catch (e) {
-    area.innerHTML = "";
-  }
+  area.innerHTML = "";
+  const link = el(`
+    <a class="promo-link" href="https://www.ah.nl/bonus" target="_blank" rel="noopener">
+      🏷️ Bekijk actuele AH-promoties
+    </a>
+  `);
+  area.appendChild(link);
 }
 
 function renderListShell() {
