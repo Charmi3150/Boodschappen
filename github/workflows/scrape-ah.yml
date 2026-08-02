@@ -1,0 +1,15 @@
+name: Scrape AH promos
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"   # elke 4 uur (UTC), let op: GitHub kan dit een beetje vertragen
+  workflow_dispatch: {}      # laat je ook handmatig starten via de Actions-tab
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Roep scrape-endpoint aan
+        run: |
+          curl -sf -X GET "${{ secrets.SCRAPE_URL }}?secret=${{ secrets.CRON_SECRET }}" \
+            || (echo "Scrape-aanroep is mislukt" && exit 1)
