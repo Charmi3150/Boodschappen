@@ -398,6 +398,31 @@
   .add-store-card input[type="file"] {
     font-size: 14px;
   }
+  .store-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .store-picker-btn {
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .store-picker-btn:active { background: #f7f7f7; }
+  .send-store-btn {
+    flex-shrink: 0;
+    border: none;
+    background: none;
+    font-size: 17px;
+    padding: 6px;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -422,6 +447,7 @@ const LOGOS = {'ah': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAb8AAAG/CAMA
 
 const STORES = [
   { name: "Algemeen", logo: null, bg: "#eef0f2" },
+  { name: "Favorieten", logo: null, bg: "#fff4e0" },
   { name: "Albert Heijn", logo: LOGOS.ah, bg: "#ffffff" },
   { name: "Delhaize", logo: LOGOS.delhaize, bg: "#ffffff" },
   { name: "Colruyt", logo: "data:image/png;base64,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", bg: "#ffffff" },
@@ -543,6 +569,50 @@ async function renderStores() {
   const addTile = el(`<div class="tile add-tile">+</div>`);
   addTile.addEventListener("click", () => showAddStoreModal());
   tilesEl.appendChild(addTile);
+}
+
+async function showStorePickerModal(item) {
+  const targets = STORES.filter((s) => s.name !== "Algemeen" && s.name !== "Favorieten")
+    .concat(customStores.map((cs) => ({ name: cs.name })));
+
+  const overlay = el(`
+    <div class="lightbox">
+      <div class="add-store-card">
+        <h2>Toevoegen aan winkel</h2>
+        <div class="store-picker-list"></div>
+        <div class="lightbox-actions">
+          <button class="close-btn" id="cancelPickerBtn">Annuleren</button>
+        </div>
+      </div>
+    </div>
+  `);
+  const close = () => overlay.remove();
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  document.body.appendChild(overlay);
+  document.getElementById("cancelPickerBtn").addEventListener("click", close);
+
+  const list = overlay.querySelector(".store-picker-list");
+  targets.forEach((store) => {
+    const btn = el(`<button type="button" class="store-picker-btn">${escapeHtml(store.name)}</button>`);
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const targetListId = await findOrCreateList(store.name);
+        const payload = { list_id: targetListId, name: item.name };
+        if (item.quantity) payload.quantity = item.quantity;
+        if (item.photo_url) payload.photo_url = item.photo_url;
+        const { data: inserted, error } = await getSb().from("items").insert(payload).select().single();
+        if (error) throw error;
+        await addToAlgemeen(item.name, item.quantity, inserted.id);
+        toast(`Toegevoegd aan ${store.name}`);
+        close();
+      } catch (e) {
+        toast("Kon niet toevoegen: " + e.message);
+        btn.disabled = false;
+      }
+    });
+    list.appendChild(btn);
+  });
 }
 
 function showAddStoreModal() {
@@ -819,6 +889,7 @@ function renderItemRow(item) {
       <input type="file" accept="image/*" style="display:none" />
       <span class="item-name ${item.checked ? "checked" : ""}">${escapeHtml(item.name)}</span>
       ${item.quantity ? `<span class="item-qty">${escapeHtml(item.quantity)}</span>` : ""}
+      ${currentListName === "Favorieten" ? `<button class="send-store-btn" aria-label="Toevoegen aan winkel">🛒</button>` : ""}
       <button class="edit-btn" aria-label="Bewerken">✏️</button>
       <button class="del-btn" aria-label="Verwijder">✕</button>
     </div>
@@ -868,6 +939,14 @@ function renderItemRow(item) {
     e.stopPropagation();
     startEdit();
   });
+
+  const sendBtn = row.querySelector(".send-store-btn");
+  if (sendBtn) {
+    sendBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showStorePickerModal(item);
+    });
+  }
 
   function startEdit() {
     const editRow = el(`
