@@ -262,6 +262,43 @@
     padding: 6px;
     cursor: pointer;
   }
+  .edit-btn {
+    flex-shrink: 0;
+    border: none;
+    background: none;
+    color: #9ca3af;
+    font-size: 15px;
+    padding: 6px;
+    cursor: pointer;
+  }
+  .item-row.edit-mode {
+    gap: 6px;
+  }
+  .item-row.edit-mode input[type="text"] {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .item-row.edit-mode .edit-name {
+    flex: 1;
+    min-width: 0;
+  }
+  .item-row.edit-mode .edit-qty {
+    flex: 0 0 70px;
+    min-width: 0;
+  }
+  .save-edit-btn, .cancel-edit-btn {
+    flex-shrink: 0;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: none;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+  }
+  .save-edit-btn { background: var(--brand); color: #fff; }
+  .cancel-edit-btn { background: #f1f2f4; color: #6b7280; }
 
   .checked-header {
     display: flex;
@@ -556,15 +593,25 @@ function showAddStoreModal() {
   });
 }
 
-async function addToAlgemeen(name, quantity) {
+async function addToAlgemeen(name, quantity, sourceItemId) {
   if (currentListName === "Algemeen") return;
   try {
     const algemeenId = await findOrCreateList("Algemeen");
     const payload = { list_id: algemeenId, name };
     if (quantity) payload.quantity = quantity;
+    if (sourceItemId) payload.synced_from = sourceItemId;
     await getSb().from("items").insert(payload);
   } catch (e) {
     // stil falen: het hoofd-item is al toegevoegd, dit is best-effort
+  }
+}
+
+async function syncFieldsToAlgemeen(sourceItemId, fields) {
+  if (currentListName === "Algemeen" || !sourceItemId) return;
+  try {
+    await getSb().from("items").update(fields).eq("synced_from", sourceItemId);
+  } catch (e) {
+    // best-effort
   }
 }
 
@@ -681,9 +728,9 @@ function renderListShell() {
     btn.disabled = true;
     const payload = { list_id: currentListId, name };
     if (quantity) payload.quantity = quantity;
-    const { error } = await getSb().from("items").insert(payload);
+    const { data: inserted, error } = await getSb().from("items").insert(payload).select().single();
     if (error) toast("Kon artikel niet toevoegen: " + error.message);
-    else await addToAlgemeen(name, quantity);
+    else await addToAlgemeen(name, quantity, inserted.id);
     nameInput.value = "";
     qtyInput.value = "";
     btn.disabled = false;
@@ -772,6 +819,7 @@ function renderItemRow(item) {
       <input type="file" accept="image/*" style="display:none" />
       <span class="item-name ${item.checked ? "checked" : ""}">${escapeHtml(item.name)}</span>
       ${item.quantity ? `<span class="item-qty">${escapeHtml(item.quantity)}</span>` : ""}
+      <button class="edit-btn" aria-label="Bewerken">✏️</button>
       <button class="del-btn" aria-label="Verwijder">✕</button>
     </div>
   `);
@@ -810,10 +858,48 @@ function renderItemRow(item) {
       const { data } = getSb().storage.from("item-photos").getPublicUrl(path);
       const { error: updErr } = await getSb().from("items").update({ photo_url: data.publicUrl }).eq("id", item.id);
       if (updErr) toast("Kon foto niet koppelen: " + updErr.message);
+      else await syncFieldsToAlgemeen(item.id, { photo_url: data.publicUrl });
     }
     e.target.value = "";
     await loadItems();
   });
+
+  row.querySelector(".edit-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    startEdit();
+  });
+
+  function startEdit() {
+    const editRow = el(`
+      <div class="item-row edit-mode">
+        <input type="text" class="edit-name" value="${escapeHtml(item.name)}" />
+        <input type="text" class="edit-qty" placeholder="aantal" value="${item.quantity ? escapeHtml(item.quantity) : ""}" />
+        <button class="save-edit-btn" aria-label="Opslaan">✓</button>
+        <button class="cancel-edit-btn" aria-label="Annuleren">✕</button>
+      </div>
+    `);
+    row.replaceWith(editRow);
+    const nameInput = editRow.querySelector(".edit-name");
+    const qtyInput = editRow.querySelector(".edit-qty");
+    nameInput.focus();
+    nameInput.setSelectionRange(nameInput.value.length, nameInput.value.length);
+
+    const saveEdit = async () => {
+      const newName = nameInput.value.trim();
+      const newQty = qtyInput.value.trim();
+      if (!newName) return;
+      const fields = { name: newName, quantity: newQty || null };
+      const { error } = await getSb().from("items").update(fields).eq("id", item.id);
+      if (error) toast("Kon niet opslaan: " + error.message);
+      else await syncFieldsToAlgemeen(item.id, fields);
+      await loadItems();
+    };
+    editRow.querySelector(".save-edit-btn").addEventListener("click", saveEdit);
+    editRow.querySelector(".cancel-edit-btn").addEventListener("click", async () => { await loadItems(); });
+    [nameInput, qtyInput].forEach((input) => {
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") saveEdit(); });
+    });
+  }
 
   return row;
 }
