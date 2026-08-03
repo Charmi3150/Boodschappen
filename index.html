@@ -825,15 +825,15 @@ async function loadItems() {
     .from("items")
     .select("*")
     .eq("list_id", currentListId)
-    .order("created_at", { ascending: true });
+    .order("name", { ascending: true });
 
   if (error) {
     toast("Kon artikelen niet laden: " + error.message);
     return;
   }
 
-  const open = (items || []).filter((i) => !i.checked);
-  const checked = (items || []).filter((i) => i.checked);
+  const open = (items || []).filter((i) => !i.checked).sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  const checked = (items || []).filter((i) => i.checked).sort((a, b) => a.name.localeCompare(b.name, "nl"));
   const area = document.getElementById("itemsArea");
   if (!area) return;
   area.innerHTML = "";
