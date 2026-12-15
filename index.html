@@ -1003,5 +1003,38 @@ function escapeHtml(str) {
 
 route();
 </script>
-</body>
+<script>
+(async function () {
+  const KEY = "sb_publishable_j0LX1z6zcn4Bf7zlPvCXlQ_-y2PmbC5";
+  let promos = [];
+  try {
+    const r = await fetch("https://npztyprvrnazuvspjbvn.supabase.co/rest/v1/promoties?select=*", { headers: { apikey: KEY, Authorization: "Bearer " + KEY } });
+    promos = await r.json();
+  } catch (e) { return; }
+  if (!Array.isArray(promos) || !promos.length) return;
+  const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  function annotate() {
+    document.querySelectorAll(".item-name").forEach((el) => {
+      if (el.dataset.promoDone) return;
+      const name = norm(el.textContent);
+      const matches = promos.filter((p) => {
+        const base = norm(p.product.split("(")[0]);
+        return base && (name === base || name.includes(base) || base.includes(name));
+      });
+      if (!matches.length) return;
+      el.dataset.promoDone = "1";
+      const p = matches[0];
+      const line = document.createElement("div");
+      line.style.cssText = "color:#1a7f37;font-size:0.85em;margin-top:2px";
+      const prijs = p.prijs != null ? " €" + Number(p.prijs).toFixed(2).replace(".", ",") : "";
+      const eenheid = p.eenheidsprijs ? " (" + p.eenheidsprijs + ")" : "";
+      const tot = p.geldig_tot ? ", geldig tot " + p.geldig_tot.split("-").reverse().join("/") : "";
+      line.textContent = "Goedkoopst: " + p.winkel + prijs + eenheid + " – " + (p.actie || "") + tot;
+      el.parentElement.appendChild(line);
+    });
+  }
+  new MutationObserver(annotate).observe(document.body, { childList: true, subtree: true });
+  annotate();
+})();
+</script></body>
 </html>
