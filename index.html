@@ -1024,7 +1024,7 @@ route();
       if (!matches.length) return;
       el.dataset.promoDone = "1";
       const p = matches[0];
-      const line = document.createElement("div");
+      const line = document.createElement("a");
       el.parentElement.style.flexWrap = "wrap";
       line.style.cssText = "color:#1a7f37;font-size:0.85em;margin-top:2px;flex-basis:100%;padding-left:8px";;
       const prijs = p.prijs != null ? " €" + Number(p.prijs).toFixed(2).replace(".", ",") : "";
@@ -1032,10 +1032,40 @@ route();
       const tot = p.geldig_tot ? ", geldig tot " + p.geldig_tot.split("-").reverse().join("/") : "";
       line.textContent = "Goedkoopst: " + p.winkel + prijs + eenheid + " – " + (p.actie || "") + tot;
       el.parentElement.appendChild(line);
+      if (p.bron_url) { line.href = p.bron_url; line.target = "_blank"; }
     });
   }
   new MutationObserver(annotate).observe(document.body, { childList: true, subtree: true });
   annotate();
 })();
 </script></body>
+  <script>
+(function () {
+  var winkels = [
+    ["Colruyt", "https://www.folderbode.be/colruyt/"],
+    ["Delhaize", "https://www.folderbode.be/delhaize/"],
+    ["Carrefour", "https://www.folderbode.be/carrefour/"],
+    ["Aldi", "https://www.folderbode.be/aldi/"],
+    ["Lidl", "https://www.folderbode.be/lidl/"],
+    ["Albert Heijn", "https://www.folderbode.be/albert-heijn/"],
+    ["Action", "https://www.folderbode.be/action/"]
+  ];
+  var bar = document.createElement("div");
+  bar.style.cssText = "display:flex;gap:8px;overflow-x:auto;padding:10px 12px;white-space:nowrap";
+  var label = document.createElement("span");
+  label.textContent = "Folders:";
+  label.style.cssText = "font-weight:600;align-self:center";
+  bar.appendChild(label);
+  winkels.forEach(function (w) {
+    var a = document.createElement("a");
+    a.href = w[1];
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = w[0];
+    a.style.cssText = "padding:6px 12px;border:1px solid #ccc;border-radius:999px;text-decoration:none;color:inherit;font-size:0.9em";
+    bar.appendChild(a);
+  });
+  document.body.prepend(bar);
+})();
+</script>
 </html>
